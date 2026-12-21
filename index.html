@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#221a2e">
+  <meta name="description" content="枫谷的日落发条:一座把黄昏写进钟表的小镇,和一个要替师父画完圣诞日落的学徒。约五分钟的手绘风圣诞小游戏。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23241b33'/%3E%3Ccircle cx='32' cy='34' r='14' fill='%23f2c66b'/%3E%3Cpath d='M10 50c10-8 34-8 44 0v6H10z' fill='%23f7edda'/%3E%3C/svg%3E">
+  <title>枫谷的日落发条 · The Sunset Clockwork of Maple Hollow</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="scene" aria-label="枫谷小镇"></canvas>
+    <div class="grain-overlay" aria-hidden="true"></div>
+    <div class="vignette-overlay" aria-hidden="true"></div>
+
+    <!-- ============ 游玩 HUD ============ -->
+    <div id="hud" class="hidden">
+      <header class="hud-top">
+        <div class="brand">
+          <span class="brand-cn">枫谷</span>
+          <span class="brand-en">MAPLE HOLLOW</span>
+        </div>
+
+        <div class="pigment-bar" id="pigmentBar">
+          <span class="pigment-label">今日的颜色</span>
+          <span class="pigment-chip" data-pigment="honey"><i class="dot dot-honey"></i>蜂蜜金</span>
+          <span class="pigment-chip" data-pigment="lavender"><i class="dot dot-lavender"></i>薰衣草紫</span>
+          <span class="pigment-chip" data-pigment="rose"><i class="dot dot-rose"></i>玫瑰红</span>
+        </div>
+
+        <div class="hud-actions">
+          <button id="journalBtn" class="icon-btn" type="button" aria-label="翻开风物志">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M10 14c8-3 15-3 22 1v35c-7-4-14-4-22-1V14Z" />
+              <path d="M54 14c-8-3-15-3-22 1v35c7-4 14-4 22-1V14Z" />
+              <path d="M32 15v35" />
+              <path d="M17 23c4-1 8-1 11 1M17 30c4-1 8-1 11 1M47 23c-4-1-8-1-11 1M47 30c-4-1-8-1-11 1" />
+            </svg>
+            <i class="badge hidden" id="journalBadge"></i>
+          </button>
+          <button id="soundBtn" class="icon-btn" type="button" aria-label="声音开关">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M10 26h10l12-9v30l-12-9H10V26Z" />
+              <path class="sound-waves" d="M40 24c5 5 5 11 0 16M47 18c9 9 9 21 0 28" />
+              <path class="sound-mute" d="M41 25l12 14M53 25L41 39" style="display:none" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="periodToast" class="period-toast" aria-live="polite"></div>
+
+      <div id="sundial" class="sundial">
+        <div class="sundial-label">日晷 <small>拖动 · 拨动时光</small></div>
+        <svg id="dialSvg" viewBox="0 0 300 190" aria-label="时间日晷">
+          <path class="dial-base" d="M32 162 A118 118 0 0 1 268 162" />
+          <path class="dial-inner" d="M58 162 A92 92 0 0 1 242 162" />
+          <g class="dial-ticks" id="dialTicks"></g>
+          <text class="dial-end" x="32" y="184" text-anchor="middle">晨</text>
+          <text class="dial-end" x="150" y="30" text-anchor="middle">午</text>
+          <text class="dial-end" x="268" y="184" text-anchor="middle">暮</text>
+          <g id="dialKnob" class="dial-knob" transform="translate(32 162)">
+            <circle class="knob-halo" r="30"></circle>
+            <circle class="knob-sun" r="20"></circle>
+            <g class="knob-rays">
+              <path d="M0 -28v6M0 22v6M-28 0h-6M34 0h-6M-20 -20l4 4M20 20l-4 -4M20 -20l-4 4M-20 20l4 -4" />
+            </g>
+          </g>
+        </svg>
+        <div class="dial-row">
+          <span id="periodName" class="period-name">清晨</span>
+          <span class="period-clock" id="clockText">07:00</span>
+        </div>
+        <div id="tutorialHint" class="tutorial-hint hidden">
+          <span>拖动太阳，拨动枫谷的时间</span>
+        </div>
+      </div>
+
+      <aside id="goalCard" class="goal-card">
+        <div class="tape tape-top" aria-hidden="true"></div>
+        <h4>今夜要用的颜色</h4>
+        <ul>
+          <li data-pigment="honey"><i class="dot dot-honey"></i><span class="g-name">蜂蜜金</span><em>清晨 · 面包房</em></li>
+          <li data-pigment="lavender"><i class="dot dot-lavender"></i><span class="g-name">薰衣草紫</span><em>正午 · 花店</em></li>
+          <li data-pigment="rose"><i class="dot dot-rose"></i><span class="g-name">玫瑰红</span><em>黄昏 · 广场树下</em></li>
+        </ul>
+        <p class="goal-note" id="goalNote">去问问镇上的人吧。</p>
+      </aside>
+
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <!-- ============ 标题页 ============ -->
+    <section id="titleScreen" class="title-screen">
+      <div class="title-card">
+        <div class="title-eyebrow">A HAND-PAINTED CHRISTMAS TALE</div>
+        <h1>枫谷的<br><span>日落发条</span></h1>
+        <div class="title-en">The Sunset Clockwork of Maple Hollow</div>
+        <p class="title-blurb">枫谷的黄昏不是天写的。<br>每年的最后一场日落，都有一位画师，替整座小镇把它画完。</p>
+        <button id="startBtn" class="btn-primary" type="button">推开钟楼的门</button>
+        <div class="title-foot">
+          <button id="titleJournalBtn" class="link-btn" type="button">翻阅风物志</button>
+          <span class="dot-sep">·</span>
+          <button id="titleSoundBtn" class="link-btn" type="button">声音：开</button>
+          <span class="dot-sep">·</span>
+          <span>建议竖屏</span>
+        </div>
+      </div>
+      <div class="title-snowline">MERRY CHRISTMAS · 平安夜</div>
+    </section>
+
+    <!-- ============ 序章 ============ -->
+    <section id="prologue" class="hidden">
+      <div class="prologue-chapter">序 · 枫谷</div>
+      <div class="prologue-line" id="proline"></div>
+      <div class="prologue-hint" id="prologueHint">轻触继续</div>
+      <button id="prologueSkip" class="prologue-skip" type="button">跳过序章</button>
+    </section>
+
+    <!-- ============ 对话 ============ -->
+    <div id="dialogueLayer" class="hidden">
+      <div class="dialogue-shade"></div>
+      <div class="dialogue-panel" id="dialoguePanel">
+        <div class="portrait-frame" id="portraitFrame">
+          <div class="portrait" id="portrait"></div>
+        </div>
+        <div class="dialogue-content">
+          <div class="name-tag" id="dlgName">贝尔师傅</div>
+          <div class="dialogue-text" id="dlgText"></div>
+          <div class="dialogue-choices" id="dlgChoices"></div>
+          <div class="dialogue-next" id="dlgNext">▾</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 涂画日落 ============ -->
+    <section id="paintHud" class="hidden">
+      <div class="paint-top">
+        <div class="paint-title">把今天画完</div>
+        <div class="paint-sub">在天空上滑动手指，让颜色慢慢亮起来</div>
+      </div>
+      <div class="paint-coach" id="paintCoach">
+        <span class="coach-brush">✎</span>
+        <span>落笔吧</span>
+      </div>
+      <div class="paint-progress" id="paintProgress">
+        <div class="paint-progress-head">
+          <span>黄昏显影</span>
+          <span id="paintPercent">0%</span>
+        </div>
+        <div class="paint-bar"><i id="paintBarFill"></i></div>
+        <button id="paintSkip" class="paint-skip hidden" type="button">让发条替我收尾</button>
+      </div>
+    </section>
+
+    <!-- ============ 风物志 ============ -->
+    <section id="journal" class="modal hidden">
+      <div class="journal-sheet">
+        <header class="journal-head">
+          <div>
+            <h2>枫谷风物志</h2>
+            <p class="journal-sub">MAPLE HOLLOW FIELD NOTES</p>
+          </div>
+          <button class="close-btn" type="button" data-close="journal" aria-label="关闭">×</button>
+        </header>
+        <div class="journal-body">
+          <nav class="journal-list" id="journalList"></nav>
+          <article class="journal-read" id="journalRead"></article>
+        </div>
+        <footer class="journal-foot" id="journalCount"></footer>
+      </div>
+    </section>
+
+    <!-- ============ 结局 ============ -->
+    <section id="ending" class="hidden">
+      <div class="ending-card">
+        <div class="postcard-frame">
+          <img id="postcardImg" alt="枫谷的日落明信片">
+        </div>
+        <div class="ending-text">
+          <h2>圣诞快乐</h2>
+          <p>愿你每年都能遇见一场，<br>有人愿意为你画、为你等的日落。</p>
+          <div class="ending-actions">
+            <a id="savePostcard" class="btn-primary" download="枫谷的日落发条-明信片.png">收下这张明信片</a>
+            <button id="replayBtn" class="btn-ghost" type="button">再画一场</button>
+          </div>
+          <div class="ending-note">长按明信片也可以保存 · 枫谷的雪还在下</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="rotateHint" class="rotate-hint hidden">
+      <div class="rotate-phone">▭</div>
+      <p>把手机竖过来<br>枫谷的黄昏更适合竖着看</p>
+    </div>
+  </div>
+</div>
+
+<script src="js/story.js"></script>
+<script src="js/art-core.js"></script>
+<script src="js/art-town.js"></script>
+<script src="js/art-characters.js"></script>
+<script src="js/art-paint.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
